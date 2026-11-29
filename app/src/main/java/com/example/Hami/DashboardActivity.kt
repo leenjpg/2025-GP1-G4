@@ -185,7 +185,8 @@ class DashboardActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         try {
             val uid = FirebaseAuth.getInstance().currentUser?.uid
-            if (uid != null) {
+            val role = getSharedPreferences("HamiPrefs", MODE_PRIVATE).getString("USER_ROLE", "")
+            if (uid != null && role != "CHILD") {
                 com.google.firebase.messaging.FirebaseMessaging.getInstance().token
                     .addOnSuccessListener { token ->
                         FirebaseFirestore.getInstance().collection("parent").document(uid)
