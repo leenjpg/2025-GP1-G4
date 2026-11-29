@@ -15,6 +15,12 @@ import javax.crypto.Cipher
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
 
+import javax.crypto.SecretKeyFactory
+
+import javax.crypto.spec.PBEKeySpec
+import javax.crypto.spec.SecretKeySpec
+
+import android.util.Base64
 class HamiSecurityVault(context: Context) {
 
     private val masterKey = MasterKey.Builder(context)
@@ -160,7 +166,7 @@ class HamiSecurityVault(context: Context) {
 
         try {
             val db = FirebaseFirestore.getInstance()
-            val encryptedText = encryptAES256(alert.text)
+            val encryptedText = encryptAES256(alert.text, alert.parentId)
 
             val alertData = hashMapOf(
                 "text" to encryptedText,
@@ -191,40 +197,54 @@ class HamiSecurityVault(context: Context) {
             android.util.Log.e("FIREBASE_SYNC", "Error: ${e.message}")
         }
     }
+    companion object {
+        private var cachedParentId: String? = null
+        private var cachedKey: SecretKey? = null
+    }
 
-    private fun encryptAES256(plainText: String): String {
+    private fun deriveSharedKey(parentId: String): SecretKey {
+        if (cachedParentId == parentId && cachedKey != null) {
+            return cachedKey!!
+        }
+        val salt = "Hami_ZeroKnowledge_Salt_2026".toByteArray(Charsets.UTF_8)
+        val factory = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA256")
+        val spec = PBEKeySpec(parentId.toCharArray(), salt, 10000, 256)
+        val secretBytes = factory.generateSecret(spec).encoded
+        val key = SecretKeySpec(secretBytes, "AES")
+        cachedParentId = parentId
+        cachedKey = key
+        return key
+    }
+    fun encryptAES256(plainText: String, parentId: String): String {
         return try {
-            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply {
-                load(null)
-            }
-            val secretKey = keyStore.getKey(masterKeyAlias, null) as SecretKey
-
+            val secretKey = deriveSharedKey(parentId)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
             cipher.init(Cipher.ENCRYPT_MODE, secretKey)
 
-            val iv = cipher.iv
-            val encryptedBytes = cipher.doFinal(plainText.toByteArray())
+            val iv = cipher.iv // 12 bytes
+            val encryptedBytes = cipher.doFinal(plainText.toByteArray(Charsets.UTF_8))
             val combined = iv + encryptedBytes
-            android.util.Base64.encodeToString(combined, android.util.Base64.DEFAULT)
+            Base64.encodeToString(combined, Base64.NO_WRAP)
         } catch (e: Exception) {
             android.util.Log.e("AES", "Encryption failed: ${e.message}")
             plainText
         }
     }
 
-    fun decryptAES256(encryptedText: String): String {
+    fun decryptAES256(encryptedText: String, parentId: String): String {
         return try {
-            val keyStore = KeyStore.getInstance("AndroidKeyStore").apply {
-                load(null)
-            }
-            val secretKey = keyStore.getKey(masterKeyAlias, null) as SecretKey
+            val combined = Base64.decode(encryptedText, Base64.DEFAULT)
+            if (combined.size < 13) return encryptedText // لو النص أصلاً غير مشفر
+
+            val iv = combined.copyOfRange(0, 12)
+            val encryptedBytes = combined.copyOfRange(12, combined.size)
+
+            val secretKey = deriveSharedKey(parentId)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
-            val decoded = android.util.Base64.decode(encryptedText, android.util.Base64.DEFAULT)
-            val iv = decoded.copyOfRange(0, 12)
-            val encrypted = decoded.copyOfRange(12, decoded.size)
-            cipher.init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(128, iv))
-            val decryptedBytes = cipher.doFinal(encrypted)
-            String(decryptedBytes)
+            val spec = GCMParameterSpec(128, iv)
+            cipher.init(Cipher.DECRYPT_MODE, secretKey, spec)
+
+            String(cipher.doFinal(encryptedBytes), Charsets.UTF_8)
         } catch (e: Exception) {
             android.util.Log.e("AES", "Decryption failed: ${e.message}")
             encryptedText
