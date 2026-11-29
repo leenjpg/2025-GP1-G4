@@ -310,7 +310,7 @@ class DashboardActivity : ComponentActivity() {
 
                             if (threatTypes.contains(type)) {
                                 val encryptedText = document.getString("text") ?: ""
-                                val decryptedText = vault.decryptAES256(encryptedText)
+                                val decryptedText = vault.decryptAES256(encryptedText, parentId)
 
                                 val alert = AlertItem(
                                     text = decryptedText,
