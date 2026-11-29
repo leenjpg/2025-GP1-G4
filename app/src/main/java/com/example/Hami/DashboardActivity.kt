@@ -183,6 +183,16 @@ class DashboardActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        try {
+            val uid = FirebaseAuth.getInstance().currentUser?.uid
+            if (uid != null) {
+                com.google.firebase.messaging.FirebaseMessaging.getInstance().token
+                    .addOnSuccessListener { token ->
+                        FirebaseFirestore.getInstance().collection("parent").document(uid)
+                            .set(mapOf("fcmToken" to token), com.google.firebase.firestore.SetOptions.merge())
+                    }
+            }
+        } catch (e: Exception) { }
 
         // Check if user is logged in
         val currentUser = FirebaseAuth.getInstance().currentUser
