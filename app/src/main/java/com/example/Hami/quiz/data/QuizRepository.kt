@@ -13,15 +13,21 @@ import org.json.JSONObject
 import java.util.Locale
 
 /*
-   Loads quiz content from the local asset file (works fully offline).
-   Fails safe: any read/parse problem is logged and results in "no quiz", never a crash.
+   Offline repository that loads and parses quiz definitions from local JSON asset files.
+   Caches parsed quizzes in memory while failing safely on read or schema errors so quiz
+   loading never crashes the app.
  */
 class QuizRepository(private val context: Context) {
 
     @Volatile
     private var cache: List<Quiz>? = null
+    /*
+      Selects a random quiz matching the normalized category and requested difficulty.
 
-    /** Returns one quiz for the category (random if several exist), or null if none is available. */
+      @param category Raw risk or topic category name to match
+      @param difficulty Target QuizDifficulty level (defaults to QuizDifficulty.MEDIUM)
+      @return Matching Quiz instance, or null if none is found or an error occurs
+     */
     fun getQuizForCategory(category: String, difficulty: QuizDifficulty = QuizDifficulty.MEDIUM): Quiz? {
         return try {
             val key = normalizeCategory(category)
@@ -31,10 +37,18 @@ class QuizRepository(private val context: Context) {
             null
         }
     }
+    /*
+      Returns all valid quizzes loaded from the offline asset files.
 
-    /** All valid quizzes (used by the weekly milestone selector). */
+      @return List of parsed Quiz objects
+     */
     fun getAllQuizzes(): List<Quiz> = loadAll()
+    /*
+      Loads and caches quizzes from the standard and easy JSON asset files, avoiding
+      caching an empty result so subsequent calls can retry on failure.
 
+      @return List of parsed Quiz items from available assets
+     */
     @Synchronized
     private fun loadAll(): List<Quiz> {
         cache?.let { return it }
@@ -51,7 +65,13 @@ class QuizRepository(private val context: Context) {
         if (parsed.isNotEmpty()) cache = parsed // don't cache a failure, so a later call can retry
         return parsed
     }
+    /*
+      Parses the top-level "quizzes" JSON array and collects valid Quiz objects,
+      skipping malformed entries individually.
 
+      @param jsonText Raw JSON string containing a "quizzes" array
+      @return List of validly parsed Quiz objects
+     */
     private fun parse(jsonText: String): List<Quiz> {
         val quizzes = mutableListOf<Quiz>()
         val array = JSONObject(jsonText).getJSONArray("quizzes")
@@ -64,7 +84,13 @@ class QuizRepository(private val context: Context) {
         }
         return quizzes
     }
+    /*
+      Parses and validates a single Quiz JSONObject and its questions array.
+      Returns null if any question is malformed or if the quiz has no questions.
 
+      @param obj JSONObject representing a single quiz entry
+      @return Validated Quiz instance, or null if validation fails
+     */
     private fun parseQuiz(obj: JSONObject): Quiz? {
         val id = obj.getString("id")
         val difficulty = when (obj.optString("difficulty", "medium").lowercase(Locale.ROOT)) {
@@ -112,7 +138,13 @@ class QuizRepository(private val context: Context) {
     }
 
     companion object {
-        /** "Religious Discrimination", "religious_discrimination " -> "religious discrimination" */
+        /*
+          Normalizes a category string by trimming whitespace, converting to lowercase,
+          and replacing underscores with spaces.
+
+          @param category Raw category string
+          @return Normalized category key
+         */
         fun normalizeCategory(category: String): String =
             category.trim().lowercase(Locale.ROOT).replace('_', ' ')
     }

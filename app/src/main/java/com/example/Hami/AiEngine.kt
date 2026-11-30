@@ -9,7 +9,6 @@ import java.io.FileInputStream
 import java.nio.channels.FileChannel
 import java.util.concurrent.Executors
 import org.tensorflow.lite.Interpreter
-
 /*
    Text classification engine for detecting offensive content and hate speech in Arabic text.
    Uses a TensorFlow Lite model with BERT-based tokenization to classify text into 5 categories:
@@ -31,8 +30,6 @@ class AiEngine(private val context: Context) {
         loadModel()
         loadVocabulary()
     }
-
-
     /*
       Loads the WordPiece vocabulary from tokenizer.json in app assets.
       Populates both forward (word->id) and reverse (id->word) mappings.
@@ -193,7 +190,6 @@ class AiEngine(private val context: Context) {
             .replace("\\s+".toRegex(), " ")
             .trim()
     }
-
     /*
       Tokenizes text using WordPiece algorithm with [CLS] and [SEP] markers.
 

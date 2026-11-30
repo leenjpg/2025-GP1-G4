@@ -21,6 +21,12 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 import android.util.Base64
+/*
+   Secure local storage and cloud synchronization vault for flagged content alerts.
+   Uses EncryptedSharedPreferences backed by an AES-256 GCM MasterKey for local storage,
+   derives a PBKDF2-HMAC-SHA256 shared key per parent ID for AES-GCM payload encryption,
+   and syncs alert records to Cloud Firestore.
+ */
 class HamiSecurityVault(context: Context) {
 
     private val masterKey = MasterKey.Builder(context)
@@ -35,7 +41,14 @@ class HamiSecurityVault(context: Context) {
         EncryptedSharedPreferences.PrefKeyEncryptionScheme.AES256_SIV,
         EncryptedSharedPreferences.PrefValueEncryptionScheme.AES256_GCM
     )
+    /*
+      Appends a suspicious text record with risk metadata and current timestamp to the
+      encrypted local message list in SharedPreferences.
 
+      @param text Raw text snippet to record locally
+      @param riskType Risk classification label (defaults to "Pending")
+      @param severity severity level string (defaults to "Unknown")
+     */
     fun saveSuspiciousText(text: String, riskType: String = "Pending", severity: String = "Unknown") {
         val messagesList = getAllMessages().toMutableList()
 
@@ -53,7 +66,12 @@ class HamiSecurityVault(context: Context) {
 
         sharedPreferences.edit().putString("all_messages", jsonArray.toString()).apply()
     }
+    /*
+      Reads and parses all stored JSON message and alert objects from the encrypted
+      vault in SharedPreferences.
 
+      @return List of stored JSONObject entries, or an empty list if none exist
+     */
     fun getAllMessages(): List<JSONObject> {
         val jsonString = sharedPreferences.getString("all_messages", "[]") ?: "[]"
         val jsonArray = JSONArray(jsonString)
@@ -64,21 +82,36 @@ class HamiSecurityVault(context: Context) {
         }
         return messages
     }
+    /*
+      Filters stored vault entries to return only those marked with severity "High".
 
+      @return List of JSONObject entries whose severity equals "High"
+     */
     fun getHighRiskMessages(): List<JSONObject> {
         return getAllMessages().filter {
             it.optString("severity", "Unknown") == "High"
         }
     }
-
+    /*
+      Removes all stored message and alert entries from the local encrypted vault.
+     */
     fun clearAllMessages() {
         sharedPreferences.edit().remove("all_messages").apply()
     }
+    /*
+      Checks whether the local vault currently contains any stored message or alert entries.
 
+      @return true if at least one entry is stored, false otherwise
+     */
     fun hasAnyThreats(): Boolean {
         return getAllMessages().isNotEmpty()
     }
+    /*
+      Converts non-neutral stored entries into AlertItem models, including extracted
+      keywords and metadata, sorted from newest to oldest timestamp.
 
+      @return List of AlertItem instances ordered by descending timestamp
+     */
     fun getAlertsList(): List<AlertItem> {
         val alerts = mutableListOf<AlertItem>()
         val jsonString = sharedPreferences.getString("all_messages", "[]") ?: "[]"
@@ -118,7 +151,12 @@ class HamiSecurityVault(context: Context) {
         }
         return alerts.sortedByDescending { it.timestamp }
     }
+    /*
+      Deletes a single stored alert or message entry matching the given timestamp
+      from the encrypted local vault.
 
+      @param timestamp Millisecond timestamp identifier of the entry to remove
+     */
     fun deleteAlert(timestamp: Long) {
         val messagesList = getAllMessages().toMutableList()
         val iterator = messagesList.iterator()
@@ -133,7 +171,12 @@ class HamiSecurityVault(context: Context) {
         messagesList.forEach { jsonArray.put(it) }
         sharedPreferences.edit().putString("all_messages", jsonArray.toString()).apply()
     }
+    /*
+      Persists a full AlertItem to Cloud Firestore and appends its serialized JSON
+      representation to the encrypted local vault.
 
+      @param alert AlertItem instance to sync and store locally
+     */
     fun saveAlert(alert: AlertItem) {
         val messageObject = JSONObject().apply {
             put("text", alert.text)
@@ -160,7 +203,12 @@ class HamiSecurityVault(context: Context) {
         messagesList.forEach { jsonArray.put(it) }
         sharedPreferences.edit().putString("all_messages", jsonArray.toString()).apply()
     }
+    /*
+      Encrypts the alert text using AES-256 GCM keyed by parentId and writes the
+      alert document to the Firestore "alert" collection under its timestamp ID.
 
+      @param alert AlertItem containing payload fields and parent/child identifiers
+     */
     fun syncAlertToFirebase(alert: AlertItem) {
         android.util.Log.d("FIREBASE_SYNC", " ATTEMPTING TO SYNC: ${alert.timestamp}")
 
@@ -201,7 +249,13 @@ class HamiSecurityVault(context: Context) {
         private var cachedParentId: String? = null
         private var cachedKey: SecretKey? = null
     }
+    /*
+      Derives a 256-bit AES SecretKey from the given parentId using PBKDF2WithHmacSHA256
+      with 10,000 iterations and a static salt, caching the most recently derived key.
 
+      @param parentId Parent identifier used as key derivation input
+      @return Derived 256-bit AES SecretKey
+     */
     private fun deriveSharedKey(parentId: String): SecretKey {
         if (cachedParentId == parentId && cachedKey != null) {
             return cachedKey!!
@@ -215,6 +269,14 @@ class HamiSecurityVault(context: Context) {
         cachedKey = key
         return key
     }
+    /*
+      Encrypts plain text using AES-GCM with a freshly generated IV prepended to the
+      ciphertext and encoded as a Base64 string. Falls back to plainText on error.
+
+      @param plainText Clear text string to encrypt
+      @param parentId Parent identifier used to derive the encryption key
+      @return Base64-encoded IV plus ciphertext, or original plainText if encryption fails
+     */
     fun encryptAES256(plainText: String, parentId: String): String {
         return try {
             val secretKey = deriveSharedKey(parentId)
@@ -230,7 +292,14 @@ class HamiSecurityVault(context: Context) {
             plainText
         }
     }
+    /*
+      Decrypts a Base64-encoded AES-GCM payload (12-byte IV followed by ciphertext)
+      using the key derived from parentId. Returns encryptedText unchanged if short or invalid.
 
+      @param encryptedText Base64 string containing IV and AES-GCM ciphertext
+      @param parentId Parent identifier used to derive the decryption key
+      @return Decrypted UTF-8 string, or encryptedText if decryption cannot proceed
+     */
     fun decryptAES256(encryptedText: String, parentId: String): String {
         return try {
             val combined = Base64.decode(encryptedText, Base64.DEFAULT)

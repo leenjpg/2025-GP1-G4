@@ -9,12 +9,20 @@ import java.time.Instant
 import java.time.ZoneId
 import java.time.temporal.TemporalAdjusters
 
-/** Minimal key-value abstraction for unit testing. */
+/*
+  Minimal key-value persistence abstraction allowing QuizAlertCounter to run against
+  SharedPreferences or an in-memory/test double.
+ */
 interface QuizKeyValueStore {
     fun getString(key: String): String?
     fun putString(key: String, value: String)
 }
+/*
+  SharedPreferences-backed implementation of QuizKeyValueStore that writes updates
+  synchronously to preserve weekly quiz trigger state reliably.
 
+  @param context Application or activity Context used to access SharedPreferences
+ */
 private class PrefsKeyValueStore(context: Context) : QuizKeyValueStore {
 
     private val prefs = context.applicationContext
@@ -22,21 +30,27 @@ private class PrefsKeyValueStore(context: Context) : QuizKeyValueStore {
             "hami_quiz_prefs",
             Context.MODE_PRIVATE
         )
+    /*
+      Retrieves a stored string value for the given key.
 
+      @param key Preference key to look up
+      @return Stored string value, or null if absent
+     */
     override fun getString(key: String): String? =
         prefs.getString(key, null)
+    /*
+      Persists a string value synchronously using commit().
 
-    // Save synchronously to preserve the weekly trigger state.
+      @param key Preference key to write
+      @param value String payload to store
+     */
     override fun putString(key: String, value: String) {
         prefs.edit().putString(key, value).commit()
     }
 }
-
-/**
- * A pending educational quiz.
- *
- * milestone is kept for backward compatibility
- * with the previous quiz implementation.
+/*
+  Data model representing a pending educational quiz triggered for a specific
+  Monday-anchored week, milestone number, and alert category.
  */
 data class PendingQuizTrigger(
     val week: String,

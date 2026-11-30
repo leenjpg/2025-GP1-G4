@@ -20,10 +20,21 @@ import androidx.compose.ui.unit.sp
 import com.google.firebase.auth.FirebaseAuth
 
 private val AlfontDark = FontFamily(Font(R.font.alfont_com_dark, FontWeight.Normal))
-
+/*
+   Entry activity for Hami that routes unverified users to LoginActivity, redirects
+   authenticated sessions to DashboardActivity or ChildStatusActivity based on stored
+   role and profile state, or displays a role-selection screen for parent login and
+   child device setup.
+ */
 class MainActivity : ComponentActivity() {
     private val authManager = AuthManager()
+    /*
+      Evaluates Firebase authentication state and SharedPreferences session/role flags
+      to route directly to the appropriate screen, or renders the role-selection UI
+      allowing the user to choose parent login or child device setup.
 
+      @param savedInstanceState Previously saved activity state bundle, if any
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 

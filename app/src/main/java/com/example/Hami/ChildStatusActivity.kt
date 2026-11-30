@@ -36,10 +36,20 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.google.firebase.firestore.FirebaseFirestore
-
+/*
+   Activity displaying and managing protection status on a linked child device.
+   Monitors whether HamiAccessibilityService is enabled, syncs service state with
+   Firestore, prompts for battery optimization exemption after activation, and handles
+   parent-authenticated logout back to MainActivity.
+ */
 class ChildStatusActivity : ComponentActivity() {
     private var isServiceEnabledState = mutableStateOf(false)
+    /*
+    Initializes the activity, reads the current accessibility service state, and
+    renders the child protection status screen.
 
+    @param savedInstanceState Previously saved activity state bundle, if any
+    */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -57,7 +67,10 @@ class ChildStatusActivity : ComponentActivity() {
             )
         }
     }
-
+    /*
+    Refreshes the accessibility service status when returning to the activity and,
+    when newly enabled, updates Firestore and requests battery optimization exemption.
+    */
     override fun onResume() {
         super.onResume()
         val isEnabled = isAccessibilityServiceEnabled()
@@ -67,7 +80,10 @@ class ChildStatusActivity : ComponentActivity() {
             requestBatteryExemption()
         }
     }
-
+    /*
+    Marks the child's accessibility service as disabled in Firestore, clears local
+    SharedPreferences session data, signs out of Firebase Auth, and returns to MainActivity.
+    */
     private fun logout() {
         val sharedPref = getSharedPreferences("HamiPrefs", android.content.Context.MODE_PRIVATE)
         val childId = sharedPref.getString("CHILD_ID", "")
@@ -93,7 +109,12 @@ class ChildStatusActivity : ComponentActivity() {
         finish()
         Toast.makeText(this, "تم تسجيل الخروج", Toast.LENGTH_SHORT).show()
     }
+    /*
+    Updates the accessibilityServiceEnabled field for the current child document
+    in Cloud Firestore when service activation state changes.
 
+    @param enabled Current enabled state of HamiAccessibilityService
+    */
     private fun updateFirestoreServiceStatus(enabled: Boolean) {
         val sharedPref = getSharedPreferences("HamiPrefs", android.content.Context.MODE_PRIVATE)
         val childId = sharedPref.getString("CHILD_ID", "") ?: return
@@ -109,7 +130,9 @@ class ChildStatusActivity : ComponentActivity() {
                 android.util.Log.e("ChildStatus", "❌ Failed to update: ${e.message}")
             }
     }
-
+    /*
+    Opens Android's Accessibility Settings screen so the user can enable the Hami service.
+    */
     private fun openAccessibilitySettings() {
         try {
             val intent = Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)
@@ -120,7 +143,10 @@ class ChildStatusActivity : ComponentActivity() {
             e.printStackTrace()
         }
     }
-
+    /*
+    Prompts the user to exempt the app from Android battery optimizations if not
+    already ignored, helping keep background monitoring reliable.
+    */
     private fun requestBatteryExemption() {
         val powerManager = getSystemService(POWER_SERVICE) as android.os.PowerManager
         if (!powerManager.isIgnoringBatteryOptimizations(packageName)) {
@@ -133,7 +159,11 @@ class ChildStatusActivity : ComponentActivity() {
             }
         }
     }
+    /*
+    Checks Android's enabled accessibility services setting for HamiAccessibilityService.
 
+    @return true if HamiAccessibilityService is currently enabled, false otherwise
+    */
     private fun isAccessibilityServiceEnabled(): Boolean {
         val expectedComponentName = ComponentName(this, HamiAccessibilityService::class.java)
         val enabledServicesSetting = Settings.Secure.getString(contentResolver, Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES) ?: return false
@@ -147,7 +177,14 @@ class ChildStatusActivity : ComponentActivity() {
         return false
     }
 }
+/*
+  Composable UI displaying protection status, an activation trigger when disabled, and
+  a password-protected parent confirmation dialog before logging out of the child device.
 
+  @param isServiceEnabled Whether HamiAccessibilityService is currently active
+  @param onEnableClick Callback invoked when the user taps the enable protection button
+  @param onLogout Callback invoked after parent password verification to log out the device
+ */
 @Composable
 fun ChildSetupScreen(isServiceEnabled: Boolean, onEnableClick: () -> Unit, onLogout: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current

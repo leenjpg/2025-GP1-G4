@@ -9,11 +9,17 @@ import android.os.Looper
 import com.google.firebase.firestore.FirebaseFirestore
 import android.content.Context
 
-// استدعاءات زميلاتك للكويز والقائمة الآمنة (مهمة عشان ما يخرب شغلهم)
+// استدعاءات زميلاتك للكويز والقائمة الآمنة
 import com.example.Hami.quiz.manager.QuizManager
 import com.example.Hami.quiz.manager.QuizTriggerManager
 import com.example.Hami.quiz.ui.QuizOverlayController
-
+/*
+   Android AccessibilityService that monitors text and UI events on a child's device
+   to detect potentially harmful Arabic content using AiEngine. Filters out stop words,
+   throttles repeated word alerts for 24 hours, checks parent-configured safe words,
+   persists risk alerts via HamiSecurityVault, and coordinates with quiz and safe-word
+   managers while keeping Firestore service status synchronized.
+ */
 class HamiAccessibilityService : AccessibilityService() {
 
     private lateinit var aiAnalyzer: AiEngine
@@ -36,7 +42,11 @@ class HamiAccessibilityService : AccessibilityService() {
 
     private val analysisHandler = Handler(Looper.getMainLooper())
     private var analysisRunnable: Runnable? = null
-
+    /*
+    Initializes AiEngine, loads child and parent session IDs from SharedPreferences,
+    refreshes the safe words cache, updates service status in Firestore, and starts
+    the quiz trigger manager for an active child session.
+    */
     override fun onServiceConnected() {
         super.onServiceConnected()
         aiAnalyzer = AiEngine(applicationContext)
@@ -56,8 +66,12 @@ class HamiAccessibilityService : AccessibilityService() {
         }
         Log.d("HamiSecurity", "✅ Service connected - Child: $childId, Parent: $parentId")
     }
+    /*
+     Refreshes the cached safe words list from SafeWordsRepository when forced or
+     when the 5-minute refresh interval has elapsed.
 
-
+     @param force Whether to bypass the refresh cooldown and reload immediately
+     */
     private fun refreshSafeWordsIfNeeded(force: Boolean = false) {
         val now = System.currentTimeMillis()
         if (!force && now - safeWordsLastLoadedAt < SAFE_WORDS_REFRESH_MS) return
@@ -70,17 +84,35 @@ class HamiAccessibilityService : AccessibilityService() {
             safeWordsCache.addAll(set)
         }
     }
+    /*
+    Checks whether a given word matches any normalized entry in the safe words cache.
 
+    @param word Candidate word to check against safe words
+    @return true if the word is in safeWordsCache, false otherwise
+    */
     private fun isWordSafe(word: String): Boolean {
         if (safeWordsCache.isEmpty()) return false
         return safeWordsCache.contains(SafeWordsRepository.normalizeWord(word))
     }
+    /*
+    Selects a non-blank candidate word, preferring detected keywords before falling
+    back to the list of newly analyzed words.
 
+    @param keywords Words flagged as non-neutral during individual inspection
+    @param newWordsList Newly extracted words eligible for analysis
+    @return First non-blank candidate string, or an empty string if none exist
+    */
     private fun pickSafeCandidate(keywords: List<String>, newWordsList: List<String>): String {
         keywords.firstOrNull { it.isNotBlank() }?.let { return it }
         return newWordsList.firstOrNull { it.isNotBlank() } ?: ""
     }
+    /*
+    Handles incoming AccessibilityEvents for active child sessions, maps package names
+    to friendly app names, extracts text from notifications, text edits, or window
+    nodes, and schedules immediate or debounced analysis.
 
+    @param event Accessibility event emitted by the Android system or active window
+    */
     override fun onAccessibilityEvent(event: AccessibilityEvent?) {
         val prefs = applicationContext.getSharedPreferences("HamiPrefs", Context.MODE_PRIVATE)
         val childLoggedIn = prefs.getBoolean("CHILD_LOGGED_IN", false) &&
@@ -161,8 +193,13 @@ class HamiAccessibilityService : AccessibilityService() {
             analysisHandler.postDelayed(analysisRunnable!!, 1500)
         }
     }
+    /*
+      Extracts Arabic words longer than two characters from raw text while filtering
+      out non-Arabic characters and common Arabic stop words.
 
-
+      @param text Raw captured text string
+      @return Set of filtered Arabic words for analysis
+     */
     private fun extractArabicWords(text: String): Set<String> {
         val stopWords = setOf(
             "من", "الى", "إلى", "عن", "على", "في", "انا", "أنا", "انت", "أنت", "انتي", "أنتي",
@@ -176,8 +213,17 @@ class HamiAccessibilityService : AccessibilityService() {
             .filter { it.length > 2 && !stopWords.contains(it) }
             .toSet()
     }
+    /*
+      Filters out words alerted within the last 24 hours, runs AiEngine classification
+      on newly eligible words, verifies safe words and individual word labels when
+      risk confidence exceeds 0.6, and saves qualifying alerts.
 
-
+      @param rawText Captured text from notification, keyboard input, or screen content
+      @param sourceContext Source origin of the captured text
+      @param appName Display name of the foreground or source application
+      @param sessionChildId Child ID active when analysis was scheduled
+      @param sessionParentId Parent ID active when analysis was scheduled
+     */
     private fun analyzeText(
         rawText: String,
         sourceContext: String,
@@ -284,7 +330,13 @@ class HamiAccessibilityService : AccessibilityService() {
             }
         }
     }
+    /*
+      Recursively traverses an AccessibilityNodeInfo hierarchy and concatenates
+      available node text or content descriptions into a single string.
 
+      @param node Root or child AccessibilityNodeInfo node to read
+      @return Concatenated text extracted from the node subtree
+     */
     private fun extractTextFromNode(node: AccessibilityNodeInfo?): String {
         if (node == null) return ""
         var text = ""
@@ -298,8 +350,12 @@ class HamiAccessibilityService : AccessibilityService() {
         }
         return text
     }
+    /*
+      Verifies that SharedPreferences still reflects an active child session matching
+      the service's current childId and parentId.
 
-
+      @return true if the child session is active and matches current IDs, false otherwise
+     */
     private fun isActiveChildSession(): Boolean {
         val prefs = applicationContext.getSharedPreferences("HamiPrefs", Context.MODE_PRIVATE)
         return prefs.getBoolean("CHILD_LOGGED_IN", false) &&
@@ -307,8 +363,19 @@ class HamiAccessibilityService : AccessibilityService() {
                 prefs.getString("CHILD_ID", "") == childId &&
                 prefs.getString("PARENT_ID", "") == parentId
     }
+    /*
+      Constructs an AlertItem with a strictly increasing timestamp, saves it through
+      HamiSecurityVault, and notifies QuizTriggerManager of the detected risk.
 
-
+      @param detectedText Flagged text or candidate word recorded in the alert
+      @param type Risk classification label from AiEngine
+      @param severity Derived severity level ("high", "medium", or "low")
+      @param confidence Classification confidence score
+      @param sourceContext Capture source ("notification", "keyboard_input", or "screen_reading")
+      @param keywords Flagged keyword list associated with the alert
+      @param appName Friendly name of the monitored application
+      @param detectedWord Specific word that triggered the alert, if applicable
+     */
     private fun saveAlertToFirestore(detectedText: String, type: String, severity: String, confidence: Float, sourceContext: String, keywords: List<String>, appName: String, detectedWord: String = "") {
         if (!isActiveChildSession() || childId == "unknown" || parentId == "unknown") return
 
@@ -344,7 +411,12 @@ class HamiAccessibilityService : AccessibilityService() {
             timestamp = timestamp
         )
     }
+    /*
+      Updates the accessibilityServiceEnabled field for the current child document
+      in Firestore when the service connects or disconnects.
 
+      @param enabled Whether the accessibility service is active
+     */
     private fun updateServiceStatus(enabled: Boolean) {
         if (childId != "unknown") {
             db.collection("child").document(childId)
@@ -357,11 +429,16 @@ class HamiAccessibilityService : AccessibilityService() {
                 }
         }
     }
-
+    /*
+      Logs when the system temporarily interrupts the accessibility service.
+     */
     override fun onInterrupt() {
         Log.e("HamiSecurity", "🛑 Service interrupted!")
     }
-
+    /*
+      Cancels pending text analysis callbacks, dismisses any active quiz overlay,
+      marks the service as disabled in Firestore, and cleans up resources on destroy.
+     */
     override fun onDestroy() {
         analysisRunnable?.let { analysisHandler.removeCallbacks(it) }
         analysisRunnable = null

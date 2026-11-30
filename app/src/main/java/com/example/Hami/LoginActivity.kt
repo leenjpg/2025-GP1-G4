@@ -40,10 +40,20 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 private val AlfontDark = FontFamily(Font(R.font.alfont_com_dark, FontWeight.Normal))
-
+/*
+   Activity handling parent account sign-in, registration, password reset, and email
+   verification flows in an RTL Jetpack Compose UI. Checks existing authentication and
+   profile completion state on launch, persists parent profile data to Cloud Firestore
+   and SharedPreferences, and navigates to DashboardActivity once verified.
+ */
 class LoginActivity : ComponentActivity() {
     private lateinit var authManager: AuthManager
+    /*
+      Tests Firestore connectivity, initializes AuthManager, and renders either a
+      direct redirect to DashboardActivity for completed parent sessions or MainLoginScreen.
 
+      @param savedInstanceState Previously saved activity state bundle, if any
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         // Test Firestore connection
@@ -86,7 +96,13 @@ class LoginActivity : ComponentActivity() {
             }
         }
     }
+    /*
+      Creates or updates the parent document in Cloud Firestore, marks the parent profile
+      complete in SharedPreferences, and navigates to DashboardActivity on success.
 
+      @param parentUser Authenticated ParentUser model for the account
+      @param fullName Display name to store for the parent profile
+     */
     private fun saveParentToFirestore(parentUser: ParentUser, fullName: String) {
         val db = FirebaseFirestore.getInstance()
         val parentData = hashMapOf(
@@ -114,7 +130,13 @@ class LoginActivity : ComponentActivity() {
                 ).show()
             }
     }
+    /*
+      Persists parent profile completion status, name, UID, and email to SharedPreferences.
 
+      @param uid Authenticated parent user ID
+      @param email Parent account email address
+      @param name Parent display name
+     */
     private fun markProfileComplete(uid: String, email: String, name: String) {
         val sharedPref = getSharedPreferences("HamiPrefs", android.content.Context.MODE_PRIVATE)
         sharedPref.edit().apply {
@@ -125,7 +147,10 @@ class LoginActivity : ComponentActivity() {
             apply()
         }
     }
-
+    /*
+      Sets USER_ROLE to "PARENT" in SharedPreferences and launches DashboardActivity,
+      clearing the back stack.
+     */
     private fun navigateToDashboard() {
         val sharedPref = getSharedPreferences("HamiPrefs", android.content.Context.MODE_PRIVATE)
         sharedPref.edit().putString("USER_ROLE", "PARENT").apply()
@@ -136,7 +161,14 @@ class LoginActivity : ComponentActivity() {
         finish()
     }
 }
+/*
+  Top-level composable container switching between parent login, sign-up, password
+  recovery, and email verification sub-screens inside the shared auth layout.
 
+  @param onLoginSuccess Callback invoked when a verified parent logs in
+  @param onSignUpSuccess Callback invoked when a new parent account is registered
+  @param authManager Authentication manager handling Firebase Auth operations
+ */
 @Composable
 fun MainLoginScreen(
     onLoginSuccess: (ParentUser) -> Unit,
@@ -193,7 +225,15 @@ fun MainLoginScreen(
         }
     }
 }
+/*
+  Composable form for parent email/password login, including links to registration
+  and password recovery and localized Arabic error feedback.
 
+  @param onNavigateToSignUp Callback to open the sign-up screen
+  @param onNavigateToForgotPassword Callback to open the forgot-password screen
+  @param onLoginSuccess Callback invoked with the signed-in ParentUser on success
+  @param authManager Authentication manager used to sign in the parent
+ */
 @Composable
 fun LoginScreenContent(
     onNavigateToSignUp: () -> Unit,
@@ -220,7 +260,7 @@ fun LoginScreenContent(
             enabled = !isLoading,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
-            // 🔥 النص داخل الحقل إنجليزي لليسار
+            //  النص داخل الحقل إنجليزي لليسار
             textStyle = LocalTextStyle.current.copy(
                 textDirection = TextDirection.Ltr,
                 textAlign = TextAlign.Left
@@ -239,7 +279,7 @@ fun LoginScreenContent(
             enabled = !isLoading,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,
-            // 🔥 النص داخل الحقل إنجليزي لليسار
+            //  النص داخل الحقل إنجليزي لليسار
             textStyle = LocalTextStyle.current.copy(
                 textDirection = TextDirection.Ltr,
                 textAlign = TextAlign.Left
@@ -278,7 +318,7 @@ fun LoginScreenContent(
                                 isLoading = false
                             }
                         } else {
-                            // 🔥 استخدام الدالة العربية الموحدة
+                            //  استخدام الدالة العربية الموحدة
                             errorMessage = getArabicErrorMessage(error)
                             isLoading = false
                         }
@@ -301,7 +341,14 @@ fun LoginScreenContent(
         }
     }
 }
+/*
+  Composable form for registering a new parent account with full name, email,
+  password, and password confirmation validation.
 
+  @param onNavigateBack Callback to return to the login screen
+  @param onSignUpSuccess Callback invoked with the newly created ParentUser and full name
+  @param authManager Authentication manager used to create the user account
+ */
 @Composable
 fun SignUpScreenContent(
     onNavigateBack: () -> Unit,
@@ -329,7 +376,7 @@ fun SignUpScreenContent(
             modifier = Modifier.fillMaxWidth(),
             enabled = !isLoading,
             singleLine = true,
-            // 🔥 الاسم الكامل يقرأ حسب لغة الإدخال
+            //  الاسم الكامل يقرأ حسب لغة الإدخال
             textStyle = LocalTextStyle.current.copy(textDirection = TextDirection.Content)
         )
 
@@ -344,7 +391,7 @@ fun SignUpScreenContent(
             enabled = !isLoading,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
-            // 🔥 إيميل (يسار)
+            //  إيميل (يسار)
             textStyle = LocalTextStyle.current.copy(
                 textDirection = TextDirection.Ltr,
                 textAlign = TextAlign.Left
@@ -363,7 +410,7 @@ fun SignUpScreenContent(
             enabled = !isLoading,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,
-            // 🔥 باسورد (يسار)
+            //  باسورد (يسار)
             textStyle = LocalTextStyle.current.copy(
                 textDirection = TextDirection.Ltr,
                 textAlign = TextAlign.Left
@@ -393,7 +440,7 @@ fun SignUpScreenContent(
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,
             isError = password != confirmPassword && confirmPassword.isNotEmpty(),
-            // 🔥 تأكيد الباسورد (يسار)
+            //  تأكيد الباسورد (يسار)
             textStyle = LocalTextStyle.current.copy(
                 textDirection = TextDirection.Ltr,
                 textAlign = TextAlign.Left
@@ -432,7 +479,7 @@ fun SignUpScreenContent(
                                         isLoading = false
                                     }
                                 } else {
-                                    // 🔥 رسائل خطأ عربية في التسجيل
+                                    //  رسائل خطأ عربية في التسجيل
                                     errorMessage = getArabicErrorMessage(error)
                                     isLoading = false
                                 }
@@ -445,7 +492,13 @@ fun SignUpScreenContent(
         )
     }
 }
+/*
+  Composable screen allowing a parent to request a password reset email and view
+  confirmation or error feedback.
 
+  @param onNavigateBack Callback to return to the login screen
+  @param authManager Authentication manager used to dispatch the reset email
+ */
 @Composable
 fun ForgotPasswordScreenContent(
     onNavigateBack: () -> Unit,
@@ -479,7 +532,7 @@ fun ForgotPasswordScreenContent(
             enabled = !isLoading,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
             singleLine = true,
-            // 🔥 إيميل الاستعادة (يسار)
+            //  إيميل الاستعادة (يسار)
             textStyle = LocalTextStyle.current.copy(
                 textDirection = TextDirection.Ltr,
                 textAlign = TextAlign.Left
@@ -509,7 +562,7 @@ fun ForgotPasswordScreenContent(
                             successMessage = "تم إرسال الرابط إلى بريدك الإلكتروني بنجاح"
                             email = ""
                         } else {
-                            // 🔥 استخدام المترجم العربي حتى في رسائل الاستعادة
+                            //  استخدام المترجم العربي حتى في رسائل الاستعادة
                             errorMessage = getArabicErrorMessage(message)
                         }
                         isLoading = false
@@ -524,7 +577,11 @@ fun ForgotPasswordScreenContent(
 enum class LoginScreenType { LOGIN, SIGNUP, FORGOT_PASSWORD, VERIFY }
 
 private val authTeal = Color(0xFF52879C)
+/*
+  Shared scrollable gradient container for authentication screens with IME padding.
 
+  @param content Composable children arranged vertically inside the scroll column
+ */
 @Composable
 internal fun HamiAuthLayout(content: @Composable ColumnScope.() -> Unit) {
     Box(Modifier.fillMaxSize().background(Brush.linearGradient(
@@ -537,7 +594,9 @@ internal fun HamiAuthLayout(content: @Composable ColumnScope.() -> Unit) {
         )
     }
 }
-
+/*
+  Shared brand header displaying the Hami title and Arabic tagline above auth forms.
+ */
 @Composable
 internal fun HamiAuthHeader() {
     Text("حامي", color = authTeal, fontSize = 56.sp, fontFamily = AlfontDark,
@@ -546,7 +605,13 @@ internal fun HamiAuthHeader() {
     Text("لحماية أطفالك عبر الإنترنت", color = Color(0xFF788B94), fontSize = 16.sp,
         fontFamily = AlfontDark, modifier = Modifier.padding(bottom = 32.dp))
 }
+/*
+  Shared section title row for authentication views with an optional back button.
 
+  @param text Title text displayed in the auth teal style
+  @param bottomPadding Bottom spacing below the title row
+  @param onBack Optional click callback for rendering a back arrow button
+ */
 @Composable
 internal fun HamiAuthTitle(
     text: String,
@@ -564,14 +629,33 @@ internal fun HamiAuthTitle(
         }
     }
 }
+/*
+  Shared back navigation icon button styled for authentication screens.
 
+  @param onClick Callback invoked when the back button is pressed
+  @param modifier Optional Compose Modifier applied to the IconButton
+ */
 @Composable
 internal fun HamiAuthBackButton(onClick: () -> Unit, modifier: Modifier = Modifier) {
     IconButton(onClick = onClick, modifier = modifier.size(48.dp)) {
         Icon(Icons.Filled.KeyboardArrowLeft, contentDescription = "Back", tint = authTeal)
     }
 }
+/*
+  Shared rounded OutlinedTextField styled consistently across Hami authentication flows.
 
+  @param value Current text input value
+  @param onValueChange Callback triggered when text changes
+  @param label Composable field label
+  @param leadingIcon Composable leading icon
+  @param modifier Compose Modifier applied to the field
+  @param enabled Whether user interaction is enabled
+  @param keyboardOptions Soft keyboard configuration
+  @param singleLine Whether input is constrained to a single line
+  @param isError Whether the field renders in an error state
+  @param visualTransformation Visual transformation such as password masking
+  @param textStyle Text styling including alignment and text direction
+ */
 @Composable
 internal fun HamiAuthTextField(
     value: String,
@@ -599,7 +683,14 @@ internal fun HamiAuthTextField(
         )
     )
 }
+/*
+  Shared primary action button for authentication screens, displaying a spinner while loading.
 
+  @param label Button label text shown when not loading
+  @param isLoading Whether a loading spinner replaces the label
+  @param onClick Callback invoked when clicked
+  @param enabled Whether the button is interactive
+ */
 @Composable
 internal fun HamiAuthButton(label: String, isLoading: Boolean, onClick: () -> Unit, enabled: Boolean) {
     Button(onClick = onClick, enabled = enabled,
@@ -610,7 +701,16 @@ internal fun HamiAuthButton(label: String, isLoading: Boolean, onClick: () -> Un
         else Text(label, color = Color.White, fontSize = 20.sp, fontFamily = AlfontDark)
     }
 }
+/*
+  Composable screen guiding email verification with initial/resend link dispatch,
+  a 60-second resend cooldown timer, and verification status confirmation.
 
+  @param pendingName Optional display name saved to the user profile on send
+  @param sendInitially Whether to send a verification email immediately on first composition
+  @param authManager Authentication manager used to send and check email verification
+  @param onBack Callback to sign out and return to the login screen
+  @param onVerified Callback invoked with the verified ParentUser once confirmed
+ */
 @Composable
 private fun EmailVerificationScreen(pendingName: String, sendInitially: Boolean, authManager: AuthManager, onBack: () -> Unit, onVerified: (ParentUser) -> Unit) {
     val scope = rememberCoroutineScope()

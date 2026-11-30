@@ -40,7 +40,12 @@ import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.Timestamp
 
 private val AlfontDark = FontFamily(Font(R.font.alfont_com_dark, FontWeight.Normal))
+/*
+  Maps raw authentication or network error strings into user-facing Arabic error messages.
 
+  @param error Raw error message string from authentication or network callbacks
+  @return Localized Arabic error message for display in the UI
+ */
 fun getArabicErrorMessage(error: String?): String {
     if (error == null) return "حدث خطأ غير معروف"
     val lowerError = error.lowercase()
@@ -54,10 +59,20 @@ fun getArabicErrorMessage(error: String?): String {
         else -> "فشل تسجيل الدخول: يرجى المحاولة مرة أخرى"
     }
 }
-
+/*
+   Activity for linking a child device to a verified parent account and selecting or
+   creating a child profile. Checks existing SharedPreferences session state on launch,
+   persists child/device metadata locally, syncs device records with Firestore, and
+   navigates to ChildStatusActivity once configured.
+ */
 class ChildLoginActivity : ComponentActivity() {
     private val authManager = AuthManager()
+        /*
+         Initializes the activity, redirects immediately to ChildStatusActivity if the child
+         device is already logged in, or renders the RTL Jetpack Compose login/setup UI.
 
+         @param savedInstanceState Previously saved activity state bundle, if any
+        */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
 
@@ -88,7 +103,13 @@ class ChildLoginActivity : ComponentActivity() {
             }
         }
     }
+    /*
+    Saves the selected child profile, device identifier, and parent credentials to
+    SharedPreferences, and updates the child document in Firestore with device details.
 
+    @param parentUser Authenticated parent account associated with the child
+    @param selectedChild Child profile selected for this device
+    */
     private fun saveChildLogin(parentUser: ParentUser, selectedChild: ChildProfile) {
         val sharedPref = getSharedPreferences("HamiPrefs", android.content.Context.MODE_PRIVATE)
         val deviceId = Settings.Secure.getString(contentResolver, Settings.Secure.ANDROID_ID)
@@ -116,7 +137,14 @@ class ChildLoginActivity : ComponentActivity() {
                 android.util.Log.d("ChildLogin", "✅ Child device linked: ${selectedChild.childName}")
             }
     }
+    /*
+    Creates a new child profile under the authenticated parent, persists the child
+    session locally in SharedPreferences, and writes the new child record to Firestore.
 
+    @param parentUser Authenticated parent account owning the new child profile
+    @param childName Name of the new child
+    @param childAge Age of the new child
+    */
     private fun createNewChild(parentUser: ParentUser, childName: String, childAge: Int) {
         val sharedPref = getSharedPreferences("HamiPrefs", android.content.Context.MODE_PRIVATE)
         val childId = "child_${System.currentTimeMillis()}"
@@ -151,14 +179,24 @@ class ChildLoginActivity : ComponentActivity() {
                 android.util.Log.d("ChildLogin", "✅ New child created: $childName")
             }
     }
-
+    /*
+    Launches ChildStatusActivity and finishes ChildLoginActivity so the user cannot
+    return to the login screen via the back stack.
+    */
     private fun navigateToChildStatus() {
         val intent = Intent(this, ChildStatusActivity::class.java)
         startActivity(intent)
         finish()
     }
 }
+/*
+  Composable screen guiding parent authentication, child profile selection, and optional
+  new-child creation for linking a child device.
 
+  @param onLoginSuccess Callback invoked when an existing child profile is confirmed
+  @param onCreateNewChild Callback invoked when a new child profile is submitted
+  @param authManager Authentication manager used to sign in and verify the parent account
+ */
 @Composable
 fun ChildLoginScreen(
     onLoginSuccess: (ParentUser, ChildProfile) -> Unit,

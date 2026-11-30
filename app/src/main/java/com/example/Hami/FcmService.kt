@@ -14,20 +14,31 @@ import android.util.Log
 import androidx.core.app.NotificationCompat
 import com.google.firebase.messaging.FirebaseMessagingService
 import com.google.firebase.messaging.RemoteMessage
-
+/*
+   Firebase Cloud Messaging service handling incoming push alerts and token refreshes.
+   Filters out alerts on child devices, formats Arabic alert titles and messages by
+   risk category and confidence score, displays high-priority notifications opening
+   DashboardActivity, triggers device vibration, and persists refreshed FCM tokens
+   to the parent's Firestore document.
+ */
 class FcmService : FirebaseMessagingService() {
 
     companion object {
         private const val TAG = "HamiFCM"
         private const val CHANNEL_ID = "hami_alerts"
     }
+    /*
+    Handles incoming FCM messages, skips notification display when running on a
+    child device, builds and posts the alert notification, and triggers vibration.
 
+    @param message Incoming remote message payload from Firebase Cloud Messaging
+    */
     override fun onMessageReceived(message: RemoteMessage) {
         super.onMessageReceived(message)
         Log.d(TAG, "📩 onMessageReceived called!")
         Log.d(TAG, "   data: ${message.data}")
 
-        // ✅ CRITICAL: Only show notifications on PARENT devices.
+        // Only show notifications on PARENT devices.
         // The child device should NEVER display a Hami alert notification.
         val sharedPref = getSharedPreferences("HamiPrefs", Context.MODE_PRIVATE)
         val userRole = sharedPref.getString("USER_ROLE", "")
@@ -52,7 +63,13 @@ class FcmService : FirebaseMessagingService() {
 
         vibrateDevice()
     }
+    /*
+    Selects an Arabic notification title based on the model's confidence score.
 
+    @param type Alert classification category name
+    @param confidence Classification confidence score (0.0 to 1.0)
+    @return Severity-prefixed Arabic notification title
+    */
     private fun getNotificationTitle(type: String, confidence: Float): String {
         return when {
             confidence > 0.85 -> "🚨 تنبيه عالي الخطورة"
@@ -60,7 +77,13 @@ class FcmService : FirebaseMessagingService() {
             else -> "📢 تنبيه حماية"
         }
     }
+    /*
+    Formats the Arabic notification body describing the detected category and child name.
 
+    @param type Alert classification category name
+    @param childName Name of the child associated with the alert
+    @return Localized Arabic alert summary message
+    */
     private fun getNotificationBody(type: String, childName: String): String {
         val typeArabic = when (type.lowercase()) {
             "offensive" -> "محتوى هجومي"
@@ -71,7 +94,16 @@ class FcmService : FirebaseMessagingService() {
         }
         return "تم اكتشاف $typeArabic من $childName"
     }
+    /*
+    Ensures the high-importance notification channel exists on Android O and above,
+    builds a PendingIntent targeting DashboardActivity with alert extras, and posts
+    the notification to the system NotificationManager.
 
+    @param title Notification title string
+    @param body Notification body text
+    @param alertId Unique identifier for the alert and notification ID
+    @param type Alert category passed to DashboardActivity
+    */
     private fun showNotification(title: String, body: String, alertId: String, type: String) {
         val notificationManager =
             getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -121,7 +153,10 @@ class FcmService : FirebaseMessagingService() {
         notificationManager.notify(alertId.hashCode(), notification)
         Log.d(TAG, "✅ Notification shown: $title — $body")
     }
-
+    /*
+    Triggers a short one-shot device vibration using VibratorManager on Android S+
+    or Vibrator on earlier API levels.
+    */
     private fun vibrateDevice() {
         try {
             val vibrator = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -145,13 +180,23 @@ class FcmService : FirebaseMessagingService() {
             Log.e(TAG, "Vibration failed: ${e.message}")
         }
     }
+    /*
+    Called by Firebase whenever a new or refreshed registration token is generated,
+    persisting it to Firestore for the current parent account.
 
+    @param token New FCM registration token string
+    */
     override fun onNewToken(token: String) {
         super.onNewToken(token)
         Log.d(TAG, "🔑 New FCM token: $token")
         saveTokenToFirestore(token)
     }
+    /*
+    Updates the fcmToken field on the active parent's document in Firestore using
+    the PARENT_ID stored in SharedPreferences.
 
+    @param token FCM registration token to save
+    */
     private fun saveTokenToFirestore(token: String) {
         val sharedPref = getSharedPreferences("HamiPrefs", Context.MODE_PRIVATE)
         val parentId = sharedPref.getString("PARENT_ID", null) ?: run {

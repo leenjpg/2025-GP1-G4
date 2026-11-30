@@ -82,7 +82,11 @@ import androidx.compose.material.icons.filled.Delete
 private val AlfontDark = FontFamily(Font(R.font.alfont_com_dark, FontWeight.Normal))
 
 
-// Shared typography for dashboard pages.
+/*
+  Shared top-level page heading composable styled in Hami's brand font and teal color.
+
+  @param text Heading string displayed at the top of a dashboard section
+ */
 @Composable
 private fun HamiPageTitle(text: String) {
     Text(
@@ -93,7 +97,12 @@ private fun HamiPageTitle(text: String) {
         color = Color(0xFF52879C)
     )
 }
+/*
+  Shared section heading composable for cards and sub-sections across the dashboard.
 
+  @param text Section heading string
+  @param fontSize Font size applied to the heading text (defaults to 18.sp)
+ */
 @Composable
 private fun HamiSectionTitle(text: String, fontSize: androidx.compose.ui.unit.TextUnit = 18.sp) {
     Text(
@@ -105,8 +114,13 @@ private fun HamiSectionTitle(text: String, fontSize: androidx.compose.ui.unit.Te
     )
 }
 
-/** A unified icon-and-title style for all weekly-report card headings. */
-@Composable
+/*
+  Shared card heading row pairing a rounded icon badge with a section title.
+
+  @param title Heading label displayed beside the icon
+  @param icon Vector icon rendered inside the leading badge
+  @param fontSize Font size passed to HamiSectionTitle (defaults to 18.sp)
+ */@Composable
 private fun HamiReportHeading(
     title: String,
     icon: ImageVector,
@@ -133,7 +147,11 @@ private fun HamiReportHeading(
         HamiSectionTitle(title, fontSize)
     }
 }
+/*
+  Shared helper note composable for subtle secondary captions and hints.
 
+  @param text Secondary note text in muted gray
+ */
 @Composable
 private fun HamiNote(text: String) {
     Text(
@@ -169,7 +187,12 @@ val dayOfWeekMapping = mapOf(
     Calendar.THURSDAY to 5,
     Calendar.FRIDAY to 6
 )
+/*
+  Sealed navigation destinations for the parent dashboard bottom navigation bar.
 
+  @property title Arabic tab label displayed in the navigation bar
+  @property icon Material vector icon representing the tab
+ */
 sealed class NavItem(val title: String, val icon: ImageVector) {
     object Safety : NavItem("توعية", Icons.Filled.Info)
     object Report : NavItem("تقارير", Icons.Filled.DateRange)
@@ -177,10 +200,21 @@ sealed class NavItem(val title: String, val icon: ImageVector) {
     object Recommendations : NavItem("المخاطر", Icons.Filled.Lightbulb)
     object Settings : NavItem("إعدادات", Icons.Filled.Settings)
 }
-
+/*
+   Main parent dashboard activity hosting navigation across community awareness trends,
+   weekly reports, unread child alerts, app safety recommendations, and settings.
+   Syncs parent FCM tokens, loads child names and decrypted alerts from Firestore,
+   and handles marking alerts as read, whitelisting safe words, refreshing data,
+   and signing out.
+ */
 class DashboardActivity : ComponentActivity() {
     private val authManager = AuthManager()
+    /*
+      Registers the parent's FCM token when applicable, sets up the RTL Compose
+      dashboard state, loads alerts from Firestore, and wires alert/refresh/logout callbacks.
 
+      @param savedInstanceState Previously saved activity state bundle, if any
+     */
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         try {
@@ -263,7 +297,15 @@ class DashboardActivity : ComponentActivity() {
             }
         }
     }
+    /*
+      Fetches the authenticated parent's children to resolve child display names,
+      queries matching threat alerts from Firestore ordered by descending timestamp,
+      decrypts alert text via HamiSecurityVault, and populates unread and full lists.
 
+      @param unreadList Mutable list populated with unread threat AlertItems
+      @param allList Mutable list populated with all threat AlertItems for the parent
+      @param onComplete Callback receiving null on success or an Arabic error string on failure
+     */
     private fun loadAlertsFromFirestore(
         unreadList: MutableList<AlertItem>,
         allList: MutableList<AlertItem>,
@@ -347,7 +389,21 @@ class DashboardActivity : ComponentActivity() {
             }
     }
 }
+/*
+  Root scaffold composable for the parent dashboard, rendering top/bottom bars,
+  loading/error states, and switching content across the five navigation tabs.
 
+  @param selectedTab Currently active navigation tab
+  @param onTabSelected Callback invoked when the user selects another tab
+  @param unreadAlerts List of unread AlertItems shown in the Alerts tab
+  @param allAlerts Full list of AlertItems used for weekly reporting
+  @param isLoading Whether initial or refreshed data is loading
+  @param errorMessage Error message to display if loading failed, or null
+  @param onMarkAsRead Callback to mark an alert as read in UI and Firestore
+  @param onMarkAsSafe Callback to add an alert's word to the parent's safe words list
+  @param onRefresh Callback to reload alerts and child data
+  @param onLogout Callback to sign out of the parent account and close the activity
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DashboardScreen(
@@ -486,29 +542,44 @@ fun DashboardScreen(
 
 // لوحة الوعي المجتمعي - مدمجة من نسخة الفريق
 // 1. Data Models (تحديث أنواع البيانات إلى Long)
+/*
+  Data model representing a community trend snapshot fetched from Firestore, including
+  incident volume, top flagged apps, and top detected words.
+ */
 data class Trend(
     val trendId: String = "",
     val region: String = "",
     val ageGroupsMostAffected: String = "",
     val cyberbullyingIncidents: Long = 0L,
-    // التعديل هنا: استبدلنا التطبيقات الخطرة القديمة بالتطبيقات المتكررة الجديدة
     val topApps: List<AppTrendCount> = emptyList(),
     val topWords: List<TopWord> = emptyList()
 )
+/*
+  Data model describing an application's risk level and common threat category.
+ */
 data class RiskyApp(
     val appName: String = "",
     val riskFactor: String = "",
     val commonThreat: String = ""
 )
+/*
+  Data model pairing an application name with its recorded trend incident count.
+ */
 data class AppTrendCount(
     val name: String = "",
     val count: Int = 0
 )
+/*
+  Data model pairing a flagged word with its recorded frequency count.
+ */
 data class TopWord(
     val word: String = "",
     val count: Int = 0
 )
-
+/*
+  Composable tab content fetching the latest community Trend document from Firestore
+  and displaying loading, empty, or trend dashboard views.
+ */
 @Composable
 fun SafetyTipsTabContent() {
     val hamiTeal = Color(0xFF52879C)
@@ -558,7 +629,11 @@ fun SafetyTipsTabContent() {
         }
     }
 }
+/*
+  Animated counter text composable that smoothly counts up from zero to targetCount.
 
+  @param targetCount Target incident count to animate toward
+ */
 @Composable
 fun AnimatedIncidentCounter(targetCount: Long) {
     var animationPlayed by remember { mutableStateOf(false) }
@@ -580,7 +655,13 @@ fun AnimatedIncidentCounter(targetCount: Long) {
         color = Color(0xFFD32F2F)
     )
 }
+/*
+  Composable community trend view showing daily average alerts, a three-tier
+  community risk scale, 7-day incident totals, top detected words, and top apps.
 
+  @param trend Trend snapshot data to render
+  @param hamiTeal Primary accent color used across trend cards
+ */
 @Composable
 fun TrendDashboard(trend: Trend, hamiTeal: Color) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -762,7 +843,13 @@ fun TrendDashboard(trend: Trend, hamiTeal: Color) {
         }
     }
 }
+/*
+  Elevated white card container with a section title for community trend panels.
 
+  @param title Heading displayed at the top of the card
+  @param hamiTeal Accent color used for the card title
+  @param content Composable body rendered inside the card
+ */
 @Composable
 fun DashboardCard(title: String, hamiTeal: Color, content: @Composable () -> Unit) {
     Card(
@@ -777,6 +864,13 @@ fun DashboardCard(title: String, hamiTeal: Color, content: @Composable () -> Uni
         }
     }
 }
+/*
+  Row composable rendering a ranked TopWord entry with a circular rank badge and count.
+
+  @param topWord Word and occurrence count to display
+  @param hamiTeal Accent color for the rank badge
+  @param rank 1-based position in the top words list
+ */
 @Composable
 fun TopWordRow(topWord: TopWord, hamiTeal: Color, rank: Int) {
     Row(
@@ -818,6 +912,12 @@ fun TopWordRow(topWord: TopWord, hamiTeal: Color, rank: Int) {
 }
 
 // تحديث الواجهة وتضمين الأيقونات والشارات لمستوى الخطر
+/*
+  Row composable displaying a RiskyApp item with a severity warning icon, common
+  threat subtitle, and localized risk level badge.
+
+  @param app RiskyApp model containing name, riskFactor, and commonThreat
+ */
 @Composable
 fun RiskyAppRow(app: RiskyApp) {
     val riskColor = when(app.riskFactor.lowercase()) {
@@ -866,7 +966,14 @@ fun RiskyAppRow(app: RiskyApp) {
         }
     }
 }
+/*
+  Composable tab content grouping unread alerts by child and displaying swipe-to-dismiss
+  alert cards or an empty state when no unread alerts exist.
 
+  @param alerts Unread AlertItems to group and display
+  @param onMarkAsRead Callback invoked when an alert is swiped to mark as read
+  @param onMarkAsSafe Callback invoked when a word from an alert is marked safe
+ */
 @Composable
 fun AlertsTabContent(
     alerts: List<AlertItem>,
@@ -925,7 +1032,7 @@ fun AlertsTabContent(
                     )
                 }
 
-                // ===== This child's alerts =====
+                // =====  child's alerts =====
                 items(childAlerts, key = { it.documentId }) { alert ->
                     SwipeToMarkReadCard(
                         alert = alert,
@@ -937,7 +1044,13 @@ fun AlertsTabContent(
         }
     }
 }
+/*
+  Section header banner displaying a child's name and unread alert count badge.
 
+  @param childName Display name of the child
+  @param count Number of unread alerts for this child
+  @param color Accent color used for the banner tint and badge
+ */
 @Composable
 fun ChildHeaderBlock(childName: String, count: Int, color: Color) {
     Card(
@@ -979,7 +1092,14 @@ fun ChildHeaderBlock(childName: String, count: Int, color: Color) {
         }
     }
 }
+/*
+  Swipe-to-dismiss wrapper around AlertCard that triggers onMarkAsRead when swiped
+  from end to start in RTL layout.
 
+  @param alert AlertItem represented by the card
+  @param onMarkAsRead Callback invoked when dismissed to mark as read
+  @param onMarkAsSafe Callback invoked when marking the detected word as safe
+ */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun SwipeToMarkReadCard(alert: AlertItem, onMarkAsRead: () -> Unit, onMarkAsSafe: () -> Unit ) {
@@ -1014,7 +1134,13 @@ fun SwipeToMarkReadCard(alert: AlertItem, onMarkAsRead: () -> Unit, onMarkAsSafe
         }
     )
 }
+/*
+  Card composable rendering an individual alert's category badge, child name, timestamp,
+  privacy-masked or revealed text, capture source context, and "كلمة آمنة" action.
 
+  @param alert AlertItem containing alert details and metadata
+  @param onMarkAsSafe Callback invoked when the user marks the detected word as safe
+ */
 @Composable
 fun AlertCard(alert: AlertItem, onMarkAsSafe: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -1184,7 +1310,13 @@ fun AlertCard(alert: AlertItem, onMarkAsSafe: () -> Unit) {
         }
     }
 }
+/*
+  Composable weekly reports tab allowing week selection, expanding weekly threat
+  breakdowns (by threat type, day of week, and multi-week comparison), and viewing
+  weekly quiz progress for the selected week.
 
+  @param allAlerts Full list of AlertItems aggregated across weeks
+ */
 @Composable
 fun ReportTabContent(allAlerts: List<AlertItem>) {
     val hamiTeal = Color(0xFF52879C)
@@ -1236,7 +1368,6 @@ fun ReportTabContent(allAlerts: List<AlertItem>) {
     }
     val maxDayCount = dayCounts.maxOrNull()?.coerceAtLeast(1) ?: 1
 
-    // Keep the existing six-week comparison and its original calculation.
     val weeklyTotals = weeks.take(6).map { week ->
         val count = allAlerts.count { alert ->
             val date = Date(alert.timestamp)
@@ -1423,7 +1554,15 @@ fun ReportTabContent(allAlerts: List<AlertItem>) {
         }
     }
 }
+/*
+  Horizontal bar chart row displaying a category label, proportional colored bar,
+  and numeric count.
 
+  @param label Category label shown on the leading edge
+  @param count Numeric value for the bar
+  @param maxCount Maximum value used to scale bar width proportionally
+  @param color Fill color for the bar and value text
+ */
 @Composable
 fun BarChartRow(label: String, count: Int, maxCount: Int, color: Color) {
     Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.fillMaxWidth().padding(vertical = 4.dp)) {
@@ -1434,7 +1573,13 @@ fun BarChartRow(label: String, count: Int, maxCount: Int, color: Color) {
         Text("$count", fontSize = 12.sp, modifier = Modifier.width(40.dp).padding(start = 10.dp), fontFamily = AlfontDark, color = color, fontWeight = FontWeight.Bold)
     }
 }
+/*
+  Extracts distinct ISO week-based year/week buckets present in alerts and sorts
+  them in descending chronological order.
 
+  @param alerts List of AlertItems to group by week
+  @return Sorted list of WeekData entries
+ */
 fun getAvailableWeeks(alerts: List<AlertItem>): List<WeekData> {
     val weekMap = mutableMapOf<String, WeekData>()
     alerts.forEach { alert ->
@@ -1449,24 +1594,40 @@ fun getAvailableWeeks(alerts: List<AlertItem>): List<WeekData> {
     return weekMap.values.sortedByDescending { it.year * 100 + it.weekNumber }
 }
 
-// ISO calendar weeks begin on Monday, just like the quiz alert counter.
-// Week-based year also handles dates close to New Year's correctly.
+/*
+  Computes the ISO week-of-week-based-year number for a Date in the device time zone.
+
+  @param date Date instance to inspect
+  @return ISO week number (1 to 53)
+ */
 fun getWeekNumber(date: Date): Int {
     val localDate = date.toInstant()
         .atZone(java.time.ZoneId.systemDefault())
         .toLocalDate()
     return localDate.get(java.time.temporal.WeekFields.ISO.weekOfWeekBasedYear())
 }
+/*
+  Computes the ISO week-based year for a Date in the device time zone.
 
+  @param date Date instance to inspect
+  @return ISO week-based year integer
+ */
 fun getYear(date: Date): Int {
     val localDate = date.toInstant()
         .atZone(java.time.ZoneId.systemDefault())
         .toLocalDate()
     return localDate.get(java.time.temporal.WeekFields.ISO.weekBasedYear())
 }
-
+/*
+  Data model representing a selectable reporting week with full and short Arabic labels.
+ */
 data class WeekData(val weekNumber: Int, val year: Int, val displayName: String, val displayNameShort: String)
+/*
+  Composable settings tab providing the alert text visibility toggle, child management,
+  safe words management, and parent logout action.
 
+  @param onLogout Callback invoked when the user taps the logout button
+ */
 @Composable
 fun SettingsTab(onLogout: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -1573,6 +1734,14 @@ fun SettingsTab(onLogout: () -> Unit) {
         }
     }
 }
+/*
+  Composable section inside Settings allowing a parent to view child profiles,
+  delete inactive child profiles and their alerts, and add new child profiles
+  validated for ages 6 to 12.
+
+  @param parentId Authenticated parent UID owning the child profiles
+  @param hamiTeal Accent color used across the section
+ */
 // ==== manage children: parent adds children here ====
 @Composable
 fun ManageChildrenSection(parentId: String, hamiTeal: Color){
@@ -1863,7 +2032,13 @@ fun ManageChildrenSection(parentId: String, hamiTeal: Color){
         }
     }
 }
+/*
+  Composable settings section allowing parents to add and remove whitelisted safe words
+  shared across all linked child devices via SafeWordsRepository.
 
+  @param parentId Authenticated parent UID owning the safe words list
+  @param hamiTeal Accent color used across the section
+ */
 @Composable
 fun SafeWordsSettingsSection(parentId: String, hamiTeal: Color) {
     // Current list of (normalized, original) pairs
@@ -2045,7 +2220,12 @@ private val hamiCategories = linkedMapOf(
 )
 private val hamiBlue = Color(0xFF52879C)
 private val hamiBackground = Brush.linearGradient(listOf(Color.White, Color(0xFFC0D4DF)))
+/*
+  Maps an enabled risk count (0 to 4) to a corresponding severity color badge.
 
+  @param count Number of enabled risk indicators for an app
+  @return Color representing the risk count level
+ */
 private fun hamiRiskColor(count: Int): Color = when (count) {
     0 -> Color(0xFF2E7D32)
     1 -> Color(0xFF81C784)
@@ -2054,7 +2234,13 @@ private fun hamiRiskColor(count: Int): Color = when (count) {
     else -> Color(0xFFC62828)
 }
 
-// Look up local app icons by their stable Firestore ID. Missing icons use a neutral placeholder.
+/*
+  Renders a local drawable icon matching HamiApp.id, or a neutral fallback badge
+  when no matching drawable resource exists.
+
+  @param app HamiApp whose icon is being rendered
+  @param size Square width and height of the icon
+ */
 @Composable
 private fun HamiAppLogo(app: HamiApp, size: androidx.compose.ui.unit.Dp) {
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -2083,7 +2269,12 @@ private fun HamiAppLogo(app: HamiApp, size: androidx.compose.ui.unit.Dp) {
         }
     }
 }
+/*
+  Circular numeric badge displaying an app's total enabled risk indicator count.
 
+  @param count Number of enabled risks (0 to 4)
+  @param size Diameter of the circular badge
+ */
 @Composable
 private fun HamiRiskCircle(count: Int, size: androidx.compose.ui.unit.Dp = 39.dp) {
     Surface(shape = CircleShape, color = hamiRiskColor(count), modifier = Modifier.size(size)) {
@@ -2093,7 +2284,11 @@ private fun HamiRiskCircle(count: Int, size: androidx.compose.ui.unit.Dp = 39.dp
         }
     }
 }
+/*
+  Dialog explaining parental control badges and how risk count circles are scored.
 
+  @param onDismiss Callback invoked when the dialog is dismissed or closed
+ */
 @Composable
 private fun HamiRiskLegendDialog(onDismiss: () -> Unit) {
     AlertDialog(
@@ -2132,9 +2327,24 @@ private fun HamiRiskLegendDialog(onDismiss: () -> Unit) {
         containerColor = Color.White
     )
 }
+/*
+  Formats the minimum recommended age in Arabic with singular/plural grammar.
 
+  @param age Minimum recommended age in years
+  @return Formatted Arabic age suitability string
+ */
 private fun hamiAgeLabel(age: Int): String = "مناسب لعمر $age ${if (age >= 11) "سنة" else "سنوات"} فأكثر"
+/*
+  Composable recommendations tab supporting category selection, live Firestore updates
+  for apps and parental controls, age/risk/control filtering, and app detail views.
 
+  @param selectedCategory Active category title, or null to show category cards
+  @param onCategorySelected Callback updating the selected category title
+  @param selectedApp Currently opened HamiApp detail view, or null
+  @param onAppSelected Callback updating the selected HamiApp
+  @param showFilter Whether the filter dialog is currently visible
+  @param onDismissFilter Callback closing the filter dialog
+ */
 @Composable
 private fun RecommendationsTabContent(
     selectedCategory: String?, onCategorySelected: (String?) -> Unit,
@@ -2349,7 +2559,14 @@ private fun RecommendationsTabContent(
         }
     }
 }
+/*
+  Centered category card used on the main app recommendations overview screen.
 
+  @param title Category label displayed in the card
+  @param icon Icon representing the app category
+  @param modifier Compose Modifier applied to the card
+  @param onClick Callback invoked when the category card is tapped
+ */
 @Composable
 private fun GuideCategoryCard(title: String, icon: ImageVector, modifier: Modifier = Modifier, onClick: () -> Unit) {
     Card(onClick = onClick, modifier = modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
@@ -2363,7 +2580,13 @@ private fun GuideCategoryCard(title: String, icon: ImageVector, modifier: Modifi
         }
     }
 }
+/*
+  Detailed app view displaying app overview, individual risk indicators and descriptions,
+  and expandable parental control setup steps when available.
 
+  @param app HamiApp model whose details are presented
+  @param control Optional HamiControl guidance for the app, or null if unavailable
+ */
 @Composable
 private fun HamiAppDetails(app: HamiApp, control: HamiControl?) {
     var expanded by remember(app.id) { mutableStateOf(false) }
@@ -2453,7 +2676,14 @@ private fun HamiAppDetails(app: HamiApp, control: HamiControl?) {
         }
     }
 }
+/*
+  Compact save button composable displaying a loading spinner while saving or "حفظ".
 
+  @param onClick Callback invoked when the button is clicked
+  @param enabled Whether the button can be clicked
+  @param isLoading Whether a progress indicator replaces the button label
+  @param modifier Compose Modifier applied to the button
+ */
 @Composable
 private fun HamiSaveButton(onClick: () -> Unit, enabled: Boolean, isLoading: Boolean, modifier: Modifier = Modifier) {
     Button(onClick = onClick, enabled = enabled,
@@ -2465,7 +2695,16 @@ private fun HamiSaveButton(onClick: () -> Unit, enabled: Boolean, isLoading: Boo
         else Text("حفظ", fontFamily = AlfontDark, fontSize = 14.sp, color = Color.White)
     }
 }
+/*
+  Outlined single-line text input field with placeholder hint support used in settings forms.
 
+  @param value Current text value displayed in the field
+  @param onValueChange Callback invoked when text changes
+  @param hint Placeholder text shown when value is empty
+  @param modifier Compose Modifier applied to the field
+  @param enabled Whether user input is enabled
+  @param readOnly Whether the field is non-editable
+ */
 @Composable
 private fun HamiCompactField(value: String, onValueChange: (String) -> Unit, hint: String,
                              modifier: Modifier = Modifier.fillMaxWidth(), enabled: Boolean = true, readOnly: Boolean = false) {
@@ -2482,7 +2721,13 @@ private fun HamiCompactField(value: String, onValueChange: (String) -> Unit, hin
             }
         })
 }
+/*
+  Read-only birth date field that opens a DatePickerDialog when tapped.
 
+  @param value Currently selected LocalDate, or null if unselected
+  @param onChange Callback invoked with the chosen LocalDate
+  @param enabled Whether picking a date is enabled
+ */
 @Composable
 private fun HamiBirthDateField(value: java.time.LocalDate?, onChange: (java.time.LocalDate) -> Unit, enabled: Boolean) {
     val context = androidx.compose.ui.platform.LocalContext.current
