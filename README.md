@@ -50,6 +50,5 @@ The child device needs the accessibility service so Hami can read the text typed
   3. Open any app (browser, notes, etc.) on the child phone and type an Arabic harmful word such as `اكرهك` or `غبي`.
   4. Verify that the model detects the harmful text in Android Studio Logcat and alerts the Parent dashboard.
 
-
 ## Team Members
-See the AUTHORS file for the full list of contributors.
+See the [AUTHORS](https://github.com/leenjpg/2025-GP1-G4/blob/main/AUTHORS) file for the full list of contributors.
