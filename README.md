@@ -1,38 +1,55 @@
 # Hami-GP - Parental Control App
 
-## Introduction
-Hami is a mobile application designed to help parents monitor their children's online safety using AI-driven text analysis. The app detects harmful content like cyberbullying and harassment in Arabic messages, while preserving privacy through on-device processing. aiming to provide Arabic-speaking families with a privacy-focused digital safety tool that detects harmful text in real time.
+GitHub Repository: https://github.com/leenjpg/2025-GP1-G4
 
+## Introduction
+Hami is an Android application that helps parents monitor their children's online safety using AI-driven text analysis. The app detects harmful content such as cyberbullying and harassment in Arabic text, and preserves privacy by processing text on the device. Its aim is to give Arabic-speaking families a privacy-focused digital safety tool that detects harmful text in real time.
 
 ## Technologies Used
-- **Language:** Kotlin
-- **Platform:** Android 
-- **AI Framework:** TensorFlow Lite
-- **Backend:** Firebase Authentication
+- Language: Kotlin
+- Platform: Android
+- AI Framework: TensorFlow Lite (on-device Arabic text classification)
+- Backend: Firebase Authentication
+- Build System: Gradle (Kotlin DSL)
 
+## Prerequisites
+- Android Studio (Otter 2025.2.1)
+- JDK 17
+- Android device or emulator (two devices or one device and one emulator recommended to test both Parent and Child flows)
+- A Google/Firebase account (only required when running from source if you need to generate your own `google-services.json`)
+  
+## Installation (APK)
+1. Install the APK on both the parent and child phones (allow "Install unknown apps" in device settings when prompted).
+2. On the child phone:
+   - Open the Hami app and tap "تفعيل الحماية".
+   - Go to Settings -> Accessibility -> Hami and toggle the service ON.
+   - Allow the battery optimization exception for Hami.
 
- ## Model Setup
-- If the model doesn't load, paste the `.tflite` file into:
-app/src/main/assets/
-
-
-## Launch Instructions
-1. Run on device/emulator
-2. **Sign up / Log in** as Parent or Child
+## Running from Source
+1. Clone the repository:
+   git clone https://github.com/leenjpg/2025-GP1-G4.git
+2. Open the project in Android Studio (Otter 2025.2.1) and wait for Gradle sync to finish.
+3. Add google-services.json into the app/ directory.
+4. Ensure the TensorFlow Lite model (.tflite) is in app/src/main/assets/ (if it fails to load, copy the .tflite file into app/src/main/assets/ and run again).
+5. Select a device or emulator and click Run (or press Shift + F10).
 
 ## Enable Accessibility Service (Child Device)
-1. Open Hami app
-2. Click **"تفعيل الحماية"**
-3. Go to **Settings → Accessibility → Hami**
-4. Toggle service **ON**
+The child device needs the accessibility service so Hami can read the text typed on the device.
+1. Open the Hami app on the child device.
+2. Tap "تفعيل الحماية".
+3. Go to Settings -> Accessibility -> Hami.
+4. Toggle the service ON and confirm the permission prompt.
+5. Allow the battery optimization exception for Hami.
+
+## Testing Information
+- **Accounts / Credentials:** No pre-configured credentials required. Reviewers can register a new Parent and Child account directly through the in-app **Sign Up** screen.
+  
+- **Test Steps:**
+  1. Log in as a **Parent** on the parent phone to view the dashboard.
+  2. Log in as a **Child** on the child phone and enable the Accessibility Service and battery optimization exception.
+  3. Open any app (browser, notes, etc.) on the child phone and type an Arabic harmful word such as `اكرهك` or `غبي`.
+  4. Verify that the model detects the harmful text in Android Studio Logcat and alerts the Parent dashboard.
 
 
- ## Test the App
-- Parent logs in to view dashboard
-- On child device, open any app (browser, notes, etc.) and type an Arabic threat word like `اكرهك` or `غبي`
-- Check Android Studio logs — you should see successful model detection
-
-
- 
 ## Team Members
-see `AUTHORS` file for contributors.
+See the AUTHORS file for the full list of contributors.
