@@ -20,10 +20,13 @@ Hami is an Android application that helps parents monitor their children's onlin
   
 ## Installation (APK)
 1. Download the APK from [GitHub Releases (v1.0)](https://github.com/leenjpg/2025-GP1-G4/releases/tag/v1.0).
-2. Install the APK on both the parent and child phones (allow "Install unknown apps" in device settings when prompted).
+2. Before installing on each phone (parent and child):
+   - **Samsung only:** Go to **Settings → Security and privacy → Auto Blocker** and toggle **Auto Blocker** **Off** (verify the switch shows as disabled).
+   - **Google Play Protect:** Open **Google Play → Play Protect → Settings (⚙️)** and turn **Scan apps with Play Protect** **Off**. If a Play Protect prompt still appears with only an "OK" or "Got it" button when tapping the APK, tap **More details** and then **Install anyway** (verify the installer finishes and shows "App installed").
+   - Enable **Install unknown apps** for your browser or file manager when prompted.
 3. On the child phone:
    - Open the Hami app and tap "تفعيل الحماية".
-   - Go to Settings -> Accessibility -> Hami and toggle the service ON.
+   - Go to Settings -> Accessibility -> Hami and toggle the service ON (if Android shows "Restricted setting", open Hami's **App info** → **⋮ (three dots)** → **Allow restricted settings** first).
    - Allow the battery optimization exception for Hami.
 
 ## Running from Source
@@ -31,7 +34,7 @@ Hami is an Android application that helps parents monitor their children's onlin
    git clone https://github.com/leenjpg/2025-GP1-G4.git
 2. Open the project in Android Studio (Otter 2025.2.1) and wait for Gradle sync to finish.
 3. Add google-services.json into the app/ directory.
-4. Ensure the TensorFlow Lite model (.tflite) is in app/src/main/assets/ (if it fails to load, copy the .tflite file into app/src/main/assets/ and run again).
+4. Ensure the TensorFlow Lite model (.tflite) is in app/src/main/assets/ (if it fails to load or looks corrupted/incomplete, pull the full file using Git LFS with `git lfs pull` or copy a fresh .tflite file from GitHub into app/src/main/assets/ and run again).
 5. Select a device or emulator and click Run (or press Shift + F10).
 
 ## Enable Accessibility Service (Child Device)
