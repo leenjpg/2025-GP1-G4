@@ -19,8 +19,9 @@ Hami is an Android application that helps parents monitor their children's onlin
 - A Google/Firebase account (only required when running from source if you need to generate your own `google-services.json`)
   
 ## Installation (APK)
-1. Install the APK on both the parent and child phones (allow "Install unknown apps" in device settings when prompted).
-2. On the child phone:
+1. Download the APK from [GitHub Releases](https://github.com/leenjpg/2025-GP1-G4/releases).
+2. Install the APK on both the parent and child phones (allow "Install unknown apps" in device settings when prompted).
+3. On the child phone:
    - Open the Hami app and tap "تفعيل الحماية".
    - Go to Settings -> Accessibility -> Hami and toggle the service ON.
    - Allow the battery optimization exception for Hami.
